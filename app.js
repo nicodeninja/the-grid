@@ -63,6 +63,10 @@ let color = Number(store.get('grid.color', 0xff4500)); if (!(color >= 0 && color
 let recentColors = []; try { recentColors = JSON.parse(store.get('grid.recent', '[]')).filter((n) => typeof n === 'number').slice(0, 10) } catch {}
 let showGrid = store.get('grid.grid', '1') !== '0'
 let deadline = 0, placing = false, backend = null, feedRows = [], wasCooling = false
+let perks = {}, isAdmin = false
+// Admin perks: infinite placing, or free credits that skip the cooldown
+const freePlace = () => perks.inf === true || (perks.credits || 0) > 0
+const isCooling = () => deadline > Date.now() && !freePlace()
 
 bctx.fillStyle = '#ffffff'
 bctx.fillRect(0, 0, SIZE, SIZE)
@@ -171,7 +175,7 @@ function frame(t) {
     const pulse = (Math.sin(t / 260) + 1) / 2
     const sz = Math.max(s, 14)
     const x = tx + sel.x * s + (s - sz) / 2, y = ty + sel.y * s + (s - sz) / 2
-    ctx.globalAlpha = deadline > Date.now() ? 0.35 : 0.55 + pulse * 0.4
+    ctx.globalAlpha = isCooling() ? 0.35 : 0.55 + pulse * 0.4
     ctx.fillStyle = toHex(color)
     if (s >= 6) ctx.fillRect(tx + sel.x * s, ty + sel.y * s, s, s)
     ctx.globalAlpha = 1
@@ -417,14 +421,15 @@ async function place() {
   if (!sel) { toast('Select a pixel on the board first'); return }
   if (placing) return
   const btn = $('placeBtn')
-  if (Date.now() < deadline) { btn.classList.remove('shake'); void btn.offsetWidth; btn.classList.add('shake'); return }
+  if (isCooling()) { btn.classList.remove('shake'); void btn.offsetWidth; btn.classList.add('shake'); return }
   const p = sel, c = color, key = `${p.x}_${p.y}`
   const prev = pixels.get(key)
   const name = ($('nameInput').value.trim() || 'anonymous').slice(0, 20)
+  const useCredit = deadline > Date.now() && perks.inf !== true && (perks.credits || 0) > 0
   placing = true; btn.disabled = true
   drawPixel(p.x, p.y, c)
   try {
-    await backend.place(p.x, p.y, c, name)
+    await backend.place(p.x, p.y, c, name, useCredit ? perks.credits - 1 : null)
     deadline = Date.now() + COOLDOWN
     recentColors = [c, ...recentColors.filter((x) => x !== c)].slice(0, 10)
     store.set('grid.recent', JSON.stringify(recentColors))
@@ -444,7 +449,7 @@ $('placeBtn').onclick = place
 function tick() {
   const now = Date.now()
   const remaining = Math.max(0, deadline - now)
-  const cooling = remaining > 0
+  const cooling = remaining > 0 && !freePlace()
   const btn = $('placeBtn')
   btn.classList.toggle('cooling', cooling)
   btn.classList.toggle('idle', !cooling && !sel)
@@ -456,7 +461,10 @@ function tick() {
     $('placeSub').textContent = 'next pixel'
     document.title = `${fmtCountdown(remaining)} · The Grid`
   } else {
-    $('placeMain').textContent = placing ? 'Placing…' : 'Place pixel'
+    $('placeMain').textContent = placing ? 'Placing…'
+      : perks.inf === true ? 'Place pixel ∞'
+      : remaining > 0 && perks.credits > 0 ? `Place pixel · ${perks.credits} free`
+      : 'Place pixel'
     $('placeMain').className = ''
     $('placeSub').textContent = sel ? 'space / enter' : 'select a pixel'
     document.title = deadline ? '● Ready to place · The Grid' : 'The Grid Experiment'
@@ -543,6 +551,51 @@ window.addEventListener('keydown', (e) => {
   }
 })
 
+// ================= admin panel (hold Q + Z) =================
+const held = new Set()
+window.addEventListener('keydown', (e) => {
+  const tg = e.target
+  if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA')) return
+  held.add(e.key.toLowerCase())
+  if (held.has('q') && held.has('z') && !e.repeat) { held.clear(); setAdmin($('admin').hidden) }
+})
+window.addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()))
+window.addEventListener('blur', () => held.clear())
+
+function admStatus(msg) { $('admStatus').textContent = msg }
+async function refreshAdminCounts() {
+  try {
+    const [on, pl] = await Promise.all([backend.listOnline(), backend.listPlayers()])
+    $('admOnline').textContent = `to the ${on.length} other ${on.length === 1 ? 'person' : 'people'} online now`
+    $('admPlayers').textContent = `to all ${pl.length} other ${pl.length === 1 ? 'player' : 'players'} who have placed`
+  } catch { admStatus('Could not load player counts') }
+}
+async function setAdmin(open) {
+  if (open && !isAdmin && backend) isAdmin = await backend.isAdmin() // re-check, in case you were just added
+  if (open && !isAdmin) return // not an admin: Q + Z does nothing
+  $('admin').hidden = !open
+  if (open) { $('admInf').checked = perks.inf === true; refreshAdminCounts() }
+}
+$('adminClose').onclick = () => setAdmin(false)
+$('admInf').onchange = async (e) => {
+  try { await backend.setInfinite(e.target.checked); admStatus(e.target.checked ? 'Infinite placing ON' : 'Infinite placing OFF') }
+  catch { e.target.checked = !e.target.checked; admStatus('Not allowed') }
+}
+async function admGrant(btnId, inputId, list, label) {
+  const btn = $(btnId)
+  const n = Math.floor(Number($(inputId).value))
+  if (!(n >= 1 && n <= 1000)) { admStatus('Enter a number from 1 to 1000'); return }
+  btn.disabled = true
+  try {
+    const uids = await list()
+    const count = await backend.grant(uids, n)
+    admStatus(count ? `${label} ${n} placement${n === 1 ? '' : 's'} to ${count} ${count === 1 ? 'person' : 'people'}` : 'Nobody to send to right now')
+  } catch { admStatus('Not allowed') }
+  finally { btn.disabled = false; refreshAdminCounts() }
+}
+$('admGive').onclick = () => admGrant('admGive', 'admGiveN', () => backend.listOnline(), 'Gave')
+$('admGift').onclick = () => admGrant('admGift', 'admGiftN', () => backend.listPlayers(), 'Gifted')
+
 window.addEventListener('resize', () => {
   Object.assign(view, touched ? clampView(view) : fitView())
   dirty = true
@@ -606,6 +659,16 @@ async function boot() {
   backend.subscribeFeed((rows) => { feedRows = rows.filter((r) => r.x < SIZE && r.y < SIZE); renderFeed() })
   backend.subscribeStats((total) => ($('statTotal').textContent = fmtNum(total)))
   backend.subscribeOnline((n) => ($('statOnline').textContent = fmtNum(Math.max(1, n))))
+  window.gridPlayerId = backend.uid
+  backend.subscribePerks((p) => {
+    perks = p || {}
+    if (perks.notice > 0) {
+      toast(`🎁 You got ${perks.notice} free placement${perks.notice === 1 ? '' : 's'} — no cooldown!`)
+      backend.clearNotice().catch(() => {})
+    }
+    if (!$('admin').hidden) $('admInf').checked = perks.inf === true
+  })
+  backend.isAdmin().then((a) => { isAdmin = a })
   await syncCooldown()
   if (backend.mode === 'demo') toast('Demo mode — add your Firebase config to make the board shared')
 }
