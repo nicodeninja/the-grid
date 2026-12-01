@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>The Grid Experiment</title>
   <meta name="description" content="One shared 500×500 canvas. One pixel per minute. Every color. Everything you place stays — until someone paints over it." />
-  <meta name="theme-color" content="#0b0d12" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='7' height='7' rx='1.5' fill='%23ff5a1f'/%3E%3Crect x='9' width='7' height='7' rx='1.5' fill='%23ffc02e'/%3E%3Crect y='9' width='7' height='7' rx='1.5' fill='%2330a8f0'/%3E%3Crect x='9' y='9' width='7' height='7' rx='1.5' fill='%23b26cf0'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#0b0c10" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b0c10'/%3E%3Cpath d='M4 4h8v8H4z' fill='none' stroke='white' stroke-width='1.4'/%3E%3Cpath d='M8 4v8M4 8h8' stroke='white' stroke-width='1'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -21,114 +21,113 @@
     </div>
 
     <div id="loading" class="grid-loading">
-      <div class="grid-loading-bar"><div id="loadingBar"></div></div>
-      <span class="mono" id="loadingText">connecting to the grid…</span>
+      <div class="grid-loading-bar"><div></div></div>
+      <span class="mono" id="loadingText">connecting…</span>
     </div>
 
-    <header class="panel grid-brand">
-      <div class="brand-row">
-        <div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <div>
-          <h1>THE GRID</h1>
-          <p class="mono">EXPERIMENT · 500×500</p>
-        </div>
-        <button class="icon-btn" id="helpBtn" aria-label="How it works">?</button>
+    <!-- top bar -->
+    <header class="topbar">
+      <div class="brand">THE GRID</div>
+      <div class="stats mono">
+        <span><b id="statTotal">—</b> placed</span>
+        <span class="hide-sm"><b id="statPainted">—</b> painted</span>
+        <span><i class="live-dot"></i><b id="statOnline">—</b> online</span>
       </div>
-      <div class="stat-row">
-        <div><b class="mono" id="statTotal">—</b><span>pixels placed</span></div>
-        <div><b class="mono" id="statPainted">—</b><span>pixels painted</span></div>
-        <div><b class="mono"><i class="live-dot"></i><span id="statOnline">—</span></b><span>online</span></div>
+      <div class="top-actions">
+        <button class="icon-btn" id="feedToggle" aria-label="Live activity" title="Live activity">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 10h3l2-5 4 10 2-5h5"/></svg>
+        </button>
+        <button class="icon-btn" id="helpBtn" aria-label="How it works" title="How it works (?)">?</button>
       </div>
-      <input class="name-input" id="nameInput" placeholder="Your name (optional)" maxlength="20" aria-label="Your name" />
     </header>
 
-    <aside class="panel grid-feed" id="feed">
-      <button class="feed-head" id="feedToggle">
-        <span><i class="live-dot"></i> Live activity</span>
-        <span class="mono" id="feedSign">–</span>
-      </button>
+    <!-- activity drawer -->
+    <aside class="drawer" id="feed" hidden>
+      <div class="drawer-head">
+        <span>Live activity</span>
+        <button class="icon-btn" id="feedClose" aria-label="Close">×</button>
+      </div>
+      <label class="field">
+        <span>Your name</span>
+        <input id="nameInput" placeholder="anonymous" maxlength="20" autocomplete="off" />
+      </label>
       <ul id="feedList"><li class="muted">loading…</li></ul>
     </aside>
 
-    <div class="grid-nav">
-      <canvas id="minimap" class="panel minimap"></canvas>
-      <div class="panel nav-ctrls">
-        <button class="icon-btn" id="zoomIn" aria-label="Zoom in">+</button>
-        <span class="mono zoom-readout" id="zoomReadout">100%</span>
-        <button class="icon-btn" id="zoomOut" aria-label="Zoom out">−</button>
-        <button class="icon-btn" id="fitBtn" aria-label="Fit board" title="Fit (0)">⤢</button>
-        <button class="icon-btn on" id="gridBtn" aria-label="Toggle grid lines" title="Grid lines (G)">#</button>
-      </div>
-      <div class="panel coords mono" id="coords">(—, —)</div>
+    <!-- zoom -->
+    <div class="zoom-ctrls">
+      <button class="icon-btn" id="zoomIn" aria-label="Zoom in" title="Zoom in (+)">+</button>
+      <button class="icon-btn" id="zoomOut" aria-label="Zoom out" title="Zoom out (−)">−</button>
+      <button class="icon-btn" id="fitBtn" aria-label="Fit board" title="Fit board (0)">
+        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>
+      </button>
+      <button class="icon-btn on" id="gridBtn" aria-label="Toggle grid lines" title="Grid lines (G)">
+        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 3h14v14H3zM3 8h14M3 12.5h14M8 3v14M12.5 3v14"/></svg>
+      </button>
     </div>
 
-    <div class="panel wheel-pop" id="wheelPop" hidden>
-      <div class="wheel-head">
-        <span>Every color</span>
-        <button class="icon-btn" id="wheelClose" aria-label="Close">×</button>
-      </div>
+    <div class="coords mono" id="coords"></div>
+
+    <!-- color popover -->
+    <div class="color-pop" id="wheelPop" hidden>
+      <div class="palette" id="palette"></div>
+      <div class="recent-colors" id="recentColors" hidden></div>
       <div class="gw">
         <div class="gw-disc" id="gwDisc">
           <canvas id="gwCanvas"></canvas>
           <div class="gw-knob" id="gwKnob"></div>
         </div>
-        <label class="gw-label"><span>Brightness</span><span class="mono" id="gwVal">100%</span></label>
-        <input class="gw-slider" id="gwSlider" type="range" min="0" max="1000" value="1000" aria-label="Brightness" />
-        <div class="gw-row">
-          <div class="gw-swatch" id="gwSwatch"></div>
-          <input class="gw-hex mono" id="gwHex" spellcheck="false" maxlength="7" aria-label="Hex color" />
-          <div class="gw-rgb mono"><span id="gwR">R 0</span><span id="gwG">G 0</span><span id="gwB">B 0</span></div>
+        <div class="gw-side">
+          <input class="gw-slider" id="gwSlider" type="range" min="0" max="1000" value="1000" aria-label="Brightness" />
+          <div class="gw-row">
+            <div class="gw-swatch" id="gwSwatch"></div>
+            <input class="gw-hex mono" id="gwHex" spellcheck="false" maxlength="7" aria-label="Hex color" />
+          </div>
+          <div class="gw-rgb mono"><span id="gwR">R 0</span><span id="gwG">G 0</span><span id="gwB">B 0</span><span id="gwVal">100%</span></div>
+          <button class="gw-random" id="gwRandom">Random</button>
         </div>
-        <button class="gw-random" id="gwRandom">⟳ Random color</button>
       </div>
     </div>
 
-    <div class="panel grid-dock">
-      <div class="dock-info" id="dockInfo">
-        <span class="dock-meta">Tap the board to choose a pixel · drag to move · scroll or pinch to zoom</span>
-      </div>
-      <div class="dock-main">
-        <button class="current-color" id="currentColor" aria-label="Open color wheel" title="Color wheel (C)">
-          <span class="cw-ring"></span>
-          <span class="mono cw-hex" id="currentHex">#FF4500</span>
+    <!-- selection info + bottom bar -->
+    <div class="bottom">
+      <div class="sel-info" id="dockInfo" hidden></div>
+      <div class="bar">
+        <button class="swatch-btn" id="currentColor" aria-label="Choose color" title="Colors (C)">
+          <span class="mono" id="currentHex">#FF4500</span>
         </button>
-        <div class="palette" id="palette"></div>
-        <button class="place-btn idle" id="placeBtn">
+        <button class="place-btn" id="placeBtn">
           <svg viewBox="0 0 36 36" class="cd-ring" id="cdRing" hidden>
             <circle cx="18" cy="18" r="15.5" class="ring-bg"></circle>
             <circle cx="18" cy="18" r="15.5" class="ring-fg" id="ringFg"></circle>
           </svg>
-          <span class="place-txt"><b id="placeMain">Place pixel</b><small id="placeSub">select a pixel</small></span>
+          <span class="place-txt"><b id="placeMain">Place pixel</b><small id="placeSub"></small></span>
         </button>
       </div>
-      <div class="recent-colors" id="recentColors" hidden></div>
     </div>
 
     <div class="toast" id="toast" hidden></div>
 
     <div class="help-scrim" id="help" hidden>
-      <div class="panel help">
-        <h2>The Grid Experiment</h2>
+      <div class="help">
+        <h2>The Grid</h2>
         <p>
-          One shared 500×500 canvas — 250,000 pixels — and everyone on the internet paints on the same one.
-          You may place <b>one pixel every minute</b>. Everything is permanent until someone paints over it.
-          Build together. Defend your art. Or don't.
+          One shared 500×500 canvas. Everyone paints on the same one.
+          You get <b>one pixel per minute</b>, and everything stays until someone paints over it.
         </p>
         <div class="keys">
-          <div><kbd>Click</kbd> select pixel</div>
-          <div><kbd>Drag</kbd> pan</div>
-          <div><kbd>Scroll</kbd>/<kbd>Pinch</kbd> zoom</div>
-          <div><kbd>Space</kbd> place pixel</div>
-          <div><kbd>WASD</kbd>/<kbd>Arrows</kbd> nudge selection</div>
-          <div><kbd>Shift</kbd>+move ×10</div>
-          <div><kbd>C</kbd> color wheel</div>
-          <div><kbd>I</kbd>/<kbd>Alt</kbd>+click pick color</div>
+          <div><kbd>Click</kbd> select</div>
+          <div><kbd>Space</kbd> place</div>
+          <div><kbd>Drag</kbd> move</div>
+          <div><kbd>Scroll</kbd> zoom</div>
+          <div><kbd>WASD</kbd> nudge</div>
+          <div><kbd>C</kbd> colors</div>
+          <div><kbd>I</kbd> pick color</div>
           <div><kbd>G</kbd> grid lines</div>
-          <div><kbd>F</kbd> focus selection</div>
           <div><kbd>0</kbd> fit board</div>
           <div><kbd>Esc</kbd> deselect</div>
         </div>
-        <button class="place-btn wide" id="helpClose"><span class="place-txt"><b>Start painting</b></span></button>
+        <button class="help-go" id="helpClose">Start painting</button>
       </div>
     </div>
   </div>
