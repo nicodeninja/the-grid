@@ -3,6 +3,12 @@
     ".read": false,
     ".write": false,
 
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+
     "pixels": {
       ".read": true,
       "$p": {
@@ -17,13 +23,32 @@
     },
 
     "players": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid && newData.child('last').val() === now && (!data.child('last').exists() || now - data.child('last').val() >= 60000)",
+        ".write": "auth != null && auth.uid === $uid && newData.child('last').val() === now && (!data.child('last').exists() || now - data.child('last').val() >= 60000 || root.child('perks').child($uid).child('inf').val() === true || (root.child('perks').child($uid).child('credits').val() > 0 && newData.parent().parent().child('perks').child($uid).child('credits').val() === root.child('perks').child($uid).child('credits').val() - 1))",
         ".validate": "newData.hasChildren(['last', 'p', 'l'])",
         "last": { ".validate": "newData.isNumber()" },
         "p": { ".validate": "newData.isString()" },
         "l": { ".validate": "newData.isString()" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "perks": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        "inf": { ".validate": "newData.isBoolean()" },
+        "credits": {
+          ".write": "auth != null && auth.uid === $uid && data.val() > 0 && newData.val() === data.val() - 1 && newData.parent().parent().parent().child('players').child($uid).child('last').val() === now",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000 && newData.val() % 1 === 0"
+        },
+        "notice": {
+          ".write": "auth != null && auth.uid === $uid && !newData.exists()",
+          ".validate": "newData.isNumber()"
+        },
         "$other": { ".validate": false }
       }
     },
