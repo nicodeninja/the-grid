@@ -2,7 +2,7 @@ import { firebaseConfig } from './firebase-config.js'
 import { createBackend, COOLDOWN } from './backend.js'
 
 // ================= constants & helpers =================
-const SIZE = 500
+const SIZE = 100
 const MAX_S = 64
 const $ = (id) => document.getElementById(id)
 
@@ -603,7 +603,7 @@ async function boot() {
     $('statPainted').textContent = fmtNum(pixels.size)
     renderDock()
   })
-  backend.subscribeFeed((rows) => { feedRows = rows; renderFeed() })
+  backend.subscribeFeed((rows) => { feedRows = rows.filter((r) => r.x < SIZE && r.y < SIZE); renderFeed() })
   backend.subscribeStats((total) => ($('statTotal').textContent = fmtNum(total)))
   backend.subscribeOnline((n) => ($('statOnline').textContent = fmtNum(Math.max(1, n))))
   await syncCooldown()
