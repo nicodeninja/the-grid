@@ -1,0 +1,55 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "pixels": {
+      ".read": true,
+      "$p": {
+        ".write": "auth != null && newData.child('u').val() === auth.uid && newData.child('t').val() === now && newData.parent().parent().child('players').child(auth.uid).child('last').val() === now && newData.parent().parent().child('players').child(auth.uid).child('p').val() === $p",
+        ".validate": "$p.length >= 3 && $p.length <= 7 && $p.contains('_') && newData.hasChildren(['c', 'n', 't', 'u'])",
+        "c": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 16777215 && newData.val() % 1 === 0" },
+        "n": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20" },
+        "t": { ".validate": "newData.isNumber()" },
+        "u": { ".validate": "newData.isString()" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "players": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && newData.child('last').val() === now && (!data.child('last').exists() || now - data.child('last').val() >= 60000)",
+        ".validate": "newData.hasChildren(['last', 'p', 'l'])",
+        "last": { ".validate": "newData.isNumber()" },
+        "p": { ".validate": "newData.isString()" },
+        "l": { ".validate": "newData.isString()" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "log": {
+      ".read": true,
+      ".indexOn": ["t"],
+      "$id": {
+        ".write": "auth != null && !data.exists() && newData.child('u').val() === auth.uid && newData.child('t').val() === now && newData.parent().parent().child('players').child(auth.uid).child('last').val() === now && newData.parent().parent().child('players').child(auth.uid).child('l').val() === $id",
+        ".validate": "newData.hasChildren(['x', 'y', 'c', 'n', 't', 'u']) && newData.child('x').isNumber() && newData.child('y').isNumber() && newData.child('c').isNumber() && newData.child('n').isString() && newData.child('n').val().length <= 20"
+      }
+    },
+
+    "stats": {
+      ".read": true,
+      "total": {
+        ".write": "auth != null && newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1 && root.child('players').child(auth.uid).child('last').exists() && now - root.child('players').child(auth.uid).child('last').val() < 15000"
+      }
+    },
+
+    "online": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.val() === true"
+      }
+    }
+  }
+}
