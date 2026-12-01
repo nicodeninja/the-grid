@@ -53,7 +53,7 @@ const store = {
 }
 
 // ================= state =================
-const viewport = $('viewport'), board = $('board'), overlay = $('overlay'), mini = $('minimap')
+const viewport = $('viewport'), board = $('board'), overlay = $('overlay')
 const bctx = board.getContext('2d')
 const pixels = new Map() // "x_y" -> {c, n, t}
 const view = { s: 1, tx: 0, ty: 0 }
@@ -97,9 +97,9 @@ function animateTo(v, dur = 380) { touched = true; anim = { from: { ...view }, t
 function fitView() {
   const { w, h } = vp()
   const mobile = w < 760
-  const top = mobile ? 120 : 24, bottom = mobile ? 150 : 200
+  const top = 56, bottom = mobile ? 96 : 84
   const availH = Math.max(120, h - top - bottom)
-  const availW = mobile ? w - 24 : w - 48
+  const availW = mobile ? w - 16 : w - 120
   const s = Math.max(0.1, Math.min(availW, availH) / SIZE)
   return { s, tx: (w - SIZE * s) / 2, ty: top + (availH - SIZE * s) / 2 }
 }
@@ -137,8 +137,6 @@ function frame(t) {
   const { s, tx, ty } = view
   if (dirty) {
     board.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${s})`
-    const pct = Math.round(s * 100)
-    if (pct !== lastPct) { lastPct = pct; $('zoomReadout').textContent = pct >= 1000 ? `${Math.round(pct / 100)}×` : `${pct}%` }
     dirty = false
   }
 
@@ -189,20 +187,6 @@ function frame(t) {
     }
     draw('rgba(0,0,0,0.75)', 5)
     draw('rgba(255,255,255,1)', 2.5)
-  }
-
-  if (mini.offsetParent) {
-    const M = mini.clientWidth
-    if (mini.width !== Math.round(M * dpr)) { mini.width = Math.round(M * dpr); mini.height = Math.round(M * dpr) }
-    const mc = mini.getContext('2d')
-    mc.setTransform(dpr, 0, 0, dpr, 0, 0)
-    mc.imageSmoothingEnabled = true
-    mc.drawImage(board, 0, 0, M, M)
-    const k = M / SIZE
-    const rx = (-tx / s) * k, ry = (-ty / s) * k, rw = (w / s) * k, rh = (h / s) * k
-    mc.fillStyle = 'rgba(0,0,0,0.35)'
-    mc.beginPath(); mc.rect(0, 0, M, M); mc.rect(rx, ry + rh, rw, -rh); mc.fill('evenodd')
-    mc.strokeStyle = 'rgba(255,255,255,0.95)'; mc.lineWidth = 1.5; mc.strokeRect(rx, ry, rw, rh)
   }
 }
 
@@ -280,13 +264,6 @@ viewport.addEventListener('pointercancel', endPointer)
 viewport.addEventListener('pointerleave', () => { hover = null; updateCoords() })
 viewport.addEventListener('contextmenu', (e) => e.preventDefault())
 
-mini.addEventListener('pointerdown', (e) => {
-  const r = mini.getBoundingClientRect()
-  const x = ((e.clientX - r.left) / r.width) * SIZE, y = ((e.clientY - r.top) / r.height) * SIZE
-  const { w, h } = vp()
-  animateTo({ s: view.s, tx: w / 2 - x * view.s, ty: h / 2 - y * view.s }, 400)
-})
-
 // ================= selection / info =================
 let hashT = 0
 function select(p) {
@@ -297,28 +274,24 @@ function select(p) {
 }
 function updateCoords() {
   const p = hover || sel
-  $('coords').textContent = p ? `(${p.x}, ${p.y})` : '(—, —)'
+  $('coords').textContent = p ? `${p.x}, ${p.y}` : ''
 }
 function renderDock() {
   const box = $('dockInfo')
   box.replaceChildren()
-  if (!sel) {
-    box.append(el('span', 'dock-meta', 'Tap the board to choose a pixel · drag to move · scroll or pinch to zoom'))
-    return
-  }
+  box.hidden = !sel
+  if (!sel) return
   const px = pixels.get(`${sel.x}_${sel.y}`)
   const c = px ? px.c : 0xffffff
-  box.append(el('span', 'mono dock-xy', `(${sel.x}, ${sel.y})`))
-  const sw = el('span', 'feed-sw'); sw.style.background = toHex(c); sw.title = toHex(c); box.append(sw)
-  const meta = el('span', 'dock-meta')
-  if (px && px.n) { meta.append('by '); meta.append(el('b', null, px.n)); meta.append(` · ${timeAgo(px.t, backend ? backend.serverNow() : Date.now())}`) }
-  else meta.textContent = 'untouched since the beginning'
+  const sw = el('span', 'feed-sw'); sw.style.background = toHex(c); sw.title = toHex(c)
+  box.append(sw, el('span', 'xy', `${sel.x}, ${sel.y}`))
+  const meta = el('span', 'meta')
+  if (px && px.n) { meta.append(el('b', null, px.n)); meta.append(` · ${timeAgo(px.t, backend ? backend.serverNow() : Date.now())}`) }
+  else meta.textContent = 'empty'
   box.append(meta)
-  const actions = el('span', 'dock-actions')
-  const pick = el('button', 'chip', 'Pick color'); pick.title = 'Pick this color (I)'; pick.onclick = () => setColor(c)
+  const pick = el('button', 'chip', 'Pick'); pick.title = 'Use this color (I)'; pick.onclick = () => setColor(c)
   const share = el('button', 'chip', 'Share'); share.onclick = sharePixel
-  actions.append(pick, share)
-  box.append(actions)
+  box.append(pick, share)
 }
 async function sharePixel() {
   if (!sel) return
@@ -338,7 +311,6 @@ function setColor(c) {
   store.set('grid.color', String(c))
   const cc = $('currentColor')
   cc.style.background = toHex(c)
-  cc.style.color = luminance(c) > 0.6 ? 'black' : 'white'
   $('currentHex').textContent = toHex(c)
   swatches.forEach((b, i) => b.classList.toggle('active', PRESETS[i] === c))
   $('placeBtn').style.setProperty('--c', toHex(c))
@@ -355,7 +327,7 @@ function renderRecent() {
 }
 
 // ---- color wheel (hue × saturation disc + brightness) ----
-const W = 216
+const W = 128
 const gwCanvas = $('gwCanvas')
 let hsv = rgbToHsv(color), drawnV = -1
 function drawWheel() {
@@ -392,7 +364,7 @@ function wheelSync() {
   knob.style.background = toHex(color)
   $('gwSlider').value = String(Math.round(hsv.v * 1000))
   $('gwSlider').style.background = `linear-gradient(90deg, #000, ${toHex(hsvToRgb({ h: hsv.h, s: hsv.s, v: 1 }))})`
-  $('gwVal').textContent = `${Math.round(hsv.v * 100)}%`
+  $('gwVal').textContent = `V ${Math.round(hsv.v * 100)}%`
   $('gwSwatch').style.background = toHex(color)
   if (document.activeElement !== $('gwHex')) $('gwHex').value = toHex(color)
   $('gwR').textContent = `R ${(color >> 16) & 255}`
@@ -421,7 +393,6 @@ function setWheel(open) {
   if (open) wheelSync()
 }
 $('currentColor').onclick = () => setWheel($('wheelPop').hidden)
-$('wheelClose').onclick = () => setWheel(false)
 
 // ================= placing & countdown =================
 function burst(p, c) {
@@ -512,10 +483,13 @@ function renderFeed() {
   }
   seenFeed = new Set(feedRows.map((r) => r.id))
 }
-$('feedToggle').onclick = () => {
-  const f = $('feed'); f.classList.toggle('collapsed')
-  $('feedSign').textContent = f.classList.contains('collapsed') ? '+' : '–'
+function setFeed(open) {
+  $('feed').hidden = !open
+  $('feedToggle').classList.toggle('on', open)
+  if (open) renderFeed()
 }
+$('feedToggle').onclick = () => setFeed($('feed').hidden)
+$('feedClose').onclick = () => setFeed(false)
 
 // ================= misc controls =================
 $('zoomIn').onclick = () => zoomAround(1.6, undefined, undefined, true)
@@ -565,7 +539,7 @@ window.addEventListener('keydown', (e) => {
     case 'i': case 'I': if (sel) setColor(colorAt(sel)); break
     case 'f': case 'F': if (sel) animateTo(centerOn(sel, Math.max(view.s, 24)), 450); break
     case '?': $('help').hidden = !$('help').hidden; break
-    case 'Escape': setWheel(false); $('help').hidden = true; select(null); break
+    case 'Escape': setWheel(false); setFeed(false); $('help').hidden = true; select(null); break
   }
 })
 
@@ -591,7 +565,6 @@ async function boot() {
   setGrid(showGrid)
   renderRecent()
   renderDock()
-  if (window.innerWidth < 800) { $('feed').classList.add('collapsed'); $('feedSign').textContent = '+' }
   initView()
   requestAnimationFrame(frame)
   if (!store.get('grid.seenHelp', '')) $('help').hidden = false
