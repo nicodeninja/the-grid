@@ -31,7 +31,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid rgba(255,255,255,
 .grid-viewport { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
 .grid-viewport.is-panning { cursor: grabbing; }
 .grid-board {
-  position: absolute; left: 0; top: 0; width: 500px; height: 500px;
+  position: absolute; left: 0; top: 0; width: 100px; height: 100px;
   transform-origin: 0 0;
   image-rendering: pixelated; image-rendering: crisp-edges;
   box-shadow: 0 0 0 1px var(--line-2), 0 20px 80px rgba(0,0,0,0.6);
