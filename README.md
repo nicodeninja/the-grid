@@ -1,6 +1,6 @@
 # The Grid Experiment
 
-One shared 500×500 canvas. One pixel per minute. Every color.
+One shared 100×100 canvas. One pixel per minute. Every color.
 Everything anyone places is permanent — until someone paints over it.
 
 Plain HTML/CSS/JS (no build step). Shared, realtime storage is Firebase Realtime Database (free Spark plan).
