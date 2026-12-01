@@ -29,6 +29,7 @@ async function firebaseBackend(cfg) {
 
   return {
     mode: 'firebase',
+    uid,
     serverNow: () => Date.now() + offset,
     subscribePixels(onPixel, onReady) {
       const r = ref(db, 'pixels')
@@ -53,20 +54,56 @@ async function firebaseBackend(cfg) {
       })
       onValue(ref(db, 'online'), (s) => cb(s.size))
     },
+    // Perks granted by an admin: { inf: true } and/or { credits: n, notice: n }
+    subscribePerks(cb) {
+      onValue(ref(db, `perks/${uid}`), (s) => cb(s.val() || {}), () => cb({}))
+    },
+    async clearNotice() {
+      await set(ref(db, `perks/${uid}/notice`), null)
+    },
     async myLast() {
       const s = await get(ref(db, `players/${uid}/last`))
       return s.val()
     },
-    async place(x, y, c, n) {
+    // creditsLeft: pass the new credit count when spending a free placement during a cooldown
+    async place(x, y, c, n, creditsLeft = null) {
       const key = `${x}_${y}`
       const logKey = push(ref(db, 'log')).key
       const ts = serverTimestamp()
-      await update(ref(db), {
+      const upd = {
         [`pixels/${key}`]: { c, n, t: ts, u: uid },
         [`players/${uid}`]: { last: ts, p: key, l: logKey },
         [`log/${logKey}`]: { x, y, c, n, t: ts, u: uid },
-      })
+      }
+      if (creditsLeft !== null) upd[`perks/${uid}/credits`] = creditsLeft
+      await update(ref(db), upd)
       runTransaction(ref(db, 'stats/total'), (v) => (v || 0) + 1).catch(() => {})
+    },
+
+    // ---- admin (the database only accepts these from IDs listed under /admins) ----
+    async isAdmin() {
+      try { return (await get(ref(db, `admins/${uid}`))).val() === true } catch { return false }
+    },
+    async listOnline() {
+      return Object.keys((await get(ref(db, 'online'))).val() || {}).filter((u) => u !== uid)
+    },
+    async listPlayers() {
+      return Object.keys((await get(ref(db, 'players'))).val() || {}).filter((u) => u !== uid)
+    },
+    async setInfinite(on) {
+      await set(ref(db, `perks/${uid}/inf`), on ? true : null)
+    },
+    async grant(uids, amount) {
+      if (!uids.length) return 0
+      const all = (await get(ref(db, 'perks'))).val() || {}
+      const upd = {}
+      for (const u of uids) {
+        const p = all[u] || {}
+        upd[`perks/${u}/credits`] = (p.credits || 0) + amount
+        upd[`perks/${u}/notice`] = (p.notice || 0) + amount
+      }
+      await update(ref(db), upd)
+      return uids.length
     },
   }
 }
@@ -90,6 +127,7 @@ function localBackend() {
   }
   return {
     mode: 'demo',
+    uid: 'demo',
     serverNow: () => Date.now(),
     subscribePixels(onPixel, onReady) {
       pixSubs.push(onPixel)
@@ -99,6 +137,8 @@ function localBackend() {
     subscribeFeed(cb) { feedSubs.push(cb); cb(st.log.slice(0, 14)) },
     subscribeStats(cb) { statSubs.push(cb); cb(st.total) },
     subscribeOnline(cb) { cb(1) },
+    subscribePerks(cb) { cb({}) },
+    async clearNotice() {},
     async myLast() { return st.last || null },
     async place(x, y, c, n) {
       const now = Date.now()
@@ -114,5 +154,10 @@ function localBackend() {
       emitAll()
       chan?.postMessage({ key })
     },
+    async isAdmin() { return false },
+    async listOnline() { return [] },
+    async listPlayers() { return [] },
+    async setInfinite() {},
+    async grant() { return 0 },
   }
 }
