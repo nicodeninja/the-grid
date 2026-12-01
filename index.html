@@ -54,6 +54,27 @@
       <ul id="feedList"><li class="muted">loading…</li></ul>
     </aside>
 
+    <!-- admin panel (Q + Z, admins only) -->
+    <aside class="admin" id="admin" hidden>
+      <div class="drawer-head">
+        <span>Admin</span>
+        <button class="icon-btn" id="adminClose" aria-label="Close">×</button>
+      </div>
+      <label class="admin-row">
+        <span>Infinite placing<small>No cooldown for you</small></span>
+        <input type="checkbox" id="admInf" class="switch" />
+      </label>
+      <div class="admin-row">
+        <span>Give placements<small id="admOnline">to everyone online now</small></span>
+        <div class="admin-act"><input type="number" id="admGiveN" min="1" max="1000" value="5" aria-label="Placements to give" /><button id="admGive">Give</button></div>
+      </div>
+      <div class="admin-row">
+        <span>Gift placements<small id="admPlayers">to everyone who has played</small></span>
+        <div class="admin-act"><input type="number" id="admGiftN" min="1" max="1000" value="10" aria-label="Placements to gift" /><button id="admGift">Gift</button></div>
+      </div>
+      <p class="admin-note mono" id="admStatus">Q + Z toggles this panel</p>
+    </aside>
+
     <!-- zoom -->
     <div class="zoom-ctrls">
       <button class="icon-btn" id="zoomIn" aria-label="Zoom in" title="Zoom in (+)">+</button>
